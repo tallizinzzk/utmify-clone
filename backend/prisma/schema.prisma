@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String?
+  avatar        String?
+  plan          String    @default("FREE")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  dashboards    Dashboard[]
+  sessions      Session[]
+  metaAccounts  MetaAdAccount[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Dashboard {
+  id          String   @id @default(cuid())
+  name        String
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metaAccountId String?
+  metaAccount MetaAdAccount? @relation(fields: [metaAccountId], references: [id])
+  currency    String   @default("BRL")
+  timezone    String   @default("America/Sao_Paulo")
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  campaigns   Campaign[]
+  adSets      AdSet[]
+  ads         Ad[]
+  insights    Insight[]
+  funnelSteps FunnelStep[]
+}
+
+model MetaAdAccount {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metaAccountId   String    @unique
+  name            String
+  accessToken     String
+  currency        String    @default("BRL")
+  timezone        String    @default("America/Sao_Paulo")
+  isConnected     Boolean   @default(true)
+  lastSyncAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  dashboards      Dashboard[]
+}
+
+model Campaign {
+  id            String    @id @default(cuid())
+  dashboardId   String
+  dashboard     Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  metaCampaignId String   @unique
+  name          String
+  objective     String
+  status        String
+  dailyBudget   Float?
+  lifetimeBudget Float?
+  startDate     DateTime?
+  endDate       DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  adSets        AdSet[]
+  ads           Ad[]
+  insights      Insight[]
+}
+
+model AdSet {
+  id            String    @id @default(cuid())
+  dashboardId   String
+  dashboard     Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  campaignId    String
+  campaign      Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  metaAdSetId   String    @unique
+  name          String
+  status        String
+  dailyBudget   Float?
+  lifetimeBudget Float?
+  targeting     Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  ads           Ad[]
+  insights      Insight[]
+}
+
+model Ad {
+  id          String   @id @default(cuid())
+  dashboardId String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  campaignId  String
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  adSetId     String
+  adSet       AdSet     @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+  metaAdId    String   @unique
+  name        String
+  status      String
+  creative    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  insights    Insight[]
+}
+
+model Insight {
+  id          String   @id @default(cuid())
+  dashboardId String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  adSetId     String?
+  adSet       AdSet?   @relation(fields: [adSetId], references: [id], onDelete: SetNull)
+  adId        String?
+  ad          Ad?      @relation(fields: [adId], references: [id], onDelete: SetNull)
+  date        DateTime @db.Date
+  spend       Float    @default(0)
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  ctr         Float    @default(0)
+  cpc         Float    @default(0)
+  cpm         Float    @default(0)
+  conversions Int      @default(0)
+  conversionValue Float @default(0)
+  roas        Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([dashboardId, date, campaignId, adSetId, adId])
+}
+
+model FunnelStep {
+  id          String   @id @default(cuid())
+  dashboardId String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  name        String
+  order       Int
+  eventName   String
+  eventParams Json?
+  color       String   @default("#3B82F6")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TrackingEvent {
+  id          String   @id @default(cuid())
+  dashboardId String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  eventName   String
+  eventData   Json?
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  utmContent  String?
+  utmTerm     String?
+  referrer    String?
+  userAgent   String?
+  ip          String?
+  timestamp   DateTime @default(now())
+}
+
+model UTMLink {
+  id          String   @id @default(cuid())
+  dashboardId String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  baseUrl     String
+  utmSource   String
+  utmMedium   String
+  utmCampaign String
+  utmContent  String?
+  utmTerm     String?
+  shortCode   String   @unique
+  clicks      Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
